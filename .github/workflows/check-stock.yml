@@ -1,0 +1,39 @@
+name: Check stock
+
+on:
+  schedule:
+    # Every 30 minutes, off the hour to dodge GitHub's busiest cron slots.
+    # Each run bills as one minute, so this uses about 1,440 of the 2,000
+    # free private-repo minutes a month.
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+    inputs:
+      products:
+        description: JSON array to check instead of products.json, for testing
+        required: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: check-stock
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check stock
+        run: |
+          file=products.json
+          if [[ -n "$PRODUCTS_OVERRIDE" ]]; then
+            file="$RUNNER_TEMP/products.json"
+            printf '%s' "$PRODUCTS_OVERRIDE" > "$file"
+          fi
+          ./check-stock.sh "$file"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PRODUCTS_OVERRIDE: ${{ inputs.products }}
