@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Checks each Shopify product listed in products.json. While a product is in stock it
-# keeps one open issue for it (GitHub emails you when the issue opens), and closes that
-# issue when the product sells out again, so the next restock opens a fresh one.
+# Checks each Shopify product listed in products.json. When one comes back in stock it
+# sends an ntfy push to $NTFY_TOPIC and opens an issue as a record. It closes that issue
+# when the product sells out again, so the next restock pushes again.
 #
 # Usage: ./check-stock.sh [products-file]
 # DRY_RUN=1 prints each product's stock status without touching issues.
@@ -37,10 +37,20 @@ while IFS=$'\t' read -r name url; do
   issue=$(jq -r --arg t "$title" 'first(.[] | select(.title == $t) | .number) // empty' <<<"$open_issues")
 
   if [[ "$available" == "true" && -z "$issue" ]]; then
+    # Push first: if it fails, no issue is opened and the next run tries again.
+    if [[ -n "${NTFY_TOPIC:-}" ]] && ! curl -fsS --retry 2 --max-time 20 \
+      -H "Title: Back in stock" \
+      -H "Priority: high" \
+      -H "Tags: shopping_cart" \
+      -H "Click: $url" \
+      -d "$name is in stock" \
+      "https://ntfy.sh/$NTFY_TOPIC" >/dev/null; then
+      echo "::warning::Could not send the ntfy push for $name"
+      continue
+    fi
     gh issue create \
       --title "$title" \
       --label "$label" \
-      --assignee "${GITHUB_REPOSITORY_OWNER:-@me}" \
       --body "$name is in stock: $url"
   elif [[ "$available" == "false" && -n "$issue" ]]; then
     gh issue close "$issue" --comment "Sold out again."
