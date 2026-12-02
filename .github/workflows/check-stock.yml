@@ -5,7 +5,7 @@ on:
     # Every 30 minutes, off the hour to dodge GitHub's busiest cron slots.
     # Each run bills as one minute, so this uses about 1,440 of the 2,000
     # free private-repo minutes a month.
-    - cron: "8,38 * * * *"
+    - cron: '*/15 * * * *'
   workflow_dispatch:
     inputs:
       products:
