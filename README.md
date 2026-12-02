@@ -15,6 +15,23 @@ sells out again it closes the issue, so the next restock pushes again.
 
 To change the topic: `gh secret set NTFY_TOPIC`.
 
+## Schedule
+
+GitHub drops most scheduled runs on quiet repos (about one a day got through), so
+[cron-job.org](https://cron-job.org) starts the workflow every 30 minutes instead. The
+`schedule:` in the workflow stays as a backup; overlapping runs are harmless.
+
+The cron-job.org job sends:
+
+- `POST https://api.github.com/repos/samuelfullerthomas/out-of-stock-checker/actions/workflows/check-stock.yml/dispatches`
+- Headers: `Accept: application/vnd.github+json`, `Authorization: Bearer <token>`,
+  `X-GitHub-Api-Version: 2022-11-28`, `Content-Type: application/json`
+- Body: `{"ref":"main"}`
+
+GitHub answers `204 No Content`. The token is a fine-grained personal access token for this
+repo only, with **Actions: Read and write**. When it expires, the job starts failing and
+cron-job.org emails you.
+
 ## Add a product
 
 Add an entry to `products.json` with the product page URL from any Shopify store
